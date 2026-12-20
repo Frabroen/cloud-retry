@@ -12,15 +12,24 @@ permissions:
 jobs:
   launch:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 35
     steps:
       # No third-party actions: only GitHub's own runner, git and pip.
       - name: Get code
         run: git clone -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" code
       - name: Install Oracle SDK
         run: python3 -m pip install -q --disable-pip-version-check "oci==2.195.0"
+      - name: Public repo tries every 3 min for ~25 min; private tries once
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" -q .private)" = "false" ]; then
+            echo "RUN_SECONDS=1500" >> "$GITHUB_ENV"
+          else
+            echo "RUN_SECONDS=0" >> "$GITHUB_ENV"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: try
-        name: Try once
+        name: Try
         working-directory: code
         run: python3 launch.py
         env:
