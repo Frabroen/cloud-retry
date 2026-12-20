@@ -1,0 +1,39 @@
+name: retry
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: retry
+  cancel-in-progress: false
+permissions:
+  actions: write
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      # No third-party actions: only GitHub's own runner, git and pip.
+      - name: Get code
+        run: git clone -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" code
+      - name: Install Oracle SDK
+        run: python3 -m pip install -q --disable-pip-version-check "oci==2.195.0"
+      - id: try
+        name: Try once
+        working-directory: code
+        run: python3 launch.py
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_IMAGE: ${{ secrets.OCI_IMAGE }}
+          SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+      - name: Stop when done
+        if: always() && steps.try.outputs.done == 'true'
+        run: gh workflow disable retry -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
